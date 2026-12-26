@@ -1,5 +1,5 @@
 // Có mạng: lấy bản mới nhất và cất lại. Mất mạng: dùng bản đã cất.
-const CACHE='openings-2';   // đổi số khi thay stockfish.js
+const CACHE='openings-3';   // đổi số khi thay stockfish.js
 const FILES=['./','index.html','app.js','courses.js','pieces.js','puzzles.js','chess.js','stockfish.js','manifest.webmanifest','icon-192.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('openings-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

@@ -54,7 +54,9 @@ const P=id=>prog.lines[id], due=id=>P(id)&&P(id).due<=day();
 const dues=()=>Object.keys(LINES).filter(due).sort((a,b)=>P(a).due<P(b).due?-1:1);
 const next=()=>dues().find(i=>i!==S.line?.id)||dues()[0]||PATH.find(i=>!P(i)&&i!==S.line?.id)||PATH.find(i=>!P(i));
 // Câu "Phạt lỗi": chỉ mở khi đã thuộc bài liên quan. Ưu tiên câu đến hạn, rồi câu mới, rồi câu lâu chưa gặp.
-const opened=()=>PUZZLES.filter(z=>P(z.need));
+let withEasy=false;try{withEasy=localStorage.getItem('openings-easy')==='1'}catch{}
+const ORDER=[...PUZZLES].sort((a,b)=>b.id.startsWith('h-')-a.id.startsWith('h-'));  // câu nhiều nước trước
+const opened=()=>ORDER.filter(z=>P(z.need)&&(withEasy||!z.easy));
 const pzTodo=()=>[...opened().filter(z=>prog.pz[z.id]?.due<=day()),...opened().filter(z=>!prog.pz[z.id])];
 const pzNext=()=>{const not=z=>z!==S.pz,old=opened().sort((a,b)=>(prog.pz[a.id]?.t||0)-(prog.pz[b.id]?.t||0));return pzTodo().find(not)||old.find(not)||old[0]};
 function pzRecord(z,clean){
@@ -147,12 +149,14 @@ function hint(){
 
 // Phạt lỗi: đối phương đi một nước lạ trong thế cờ đã học
 function pun(z=pzNext()){
-  S.pz=z;S.errs=S.tries=0;S.g=new Chess();
-  if(!z){S.done=true;S.msg='<b class="mv">Chưa mở</b><p>Thuộc bài đầu tiên rồi quay lại đây. Mỗi bài bạn thuộc sẽ mở thêm vài câu, với những thế cờ bạn đã quen.</p>';draw();return}
+  S.pz=z;S.st=0;S.errs=S.tries=0;S.g=new Chess();
+  if(!z){S.done=true;S.msg='<b class="mv">Chưa mở</b><p>Thuộc bài tiếp theo rồi quay lại đây. Mỗi bài bạn thuộc sẽ mở thêm vài câu, với những thế cờ bạn đã quen.</p>';draw();return}
   const l=LINES[z.need];S.line=l;S.side=l.course.side;l.moves.slice(0,z.n).forEach(m=>S.g.move(m.san));
   S.busy=true;S.msg=`<p class="them">Từ bài đã học: ${l.name}</p><p>Đối phương sắp đi một nước lạ...</p>`;draw();
-  later(()=>{S.g.move(z.bad);S.busy=false;S.best=E.run(S.g.fen(),12);
-    S.msg=`<p>Đối phương đi <b class="mv">${z.bad}</b></p><p>Nước này không có trong bài. Bạn đáp thế nào? Có thể nó sai và phạt được, cũng có thể nó bình thường.</p>`;draw()},1100);
+  let i=0; const go=()=>{S.g.move(z.pre[i++]);if(i<z.pre.length){draw();later(go,900);return}
+    S.busy=false;S.best=E.run(S.g.fen(),12);
+    S.msg=`<p>Đối phương đi <b class="mv">${z.bad}</b></p><p>Nước này không có trong bài. Bạn đáp thế nào? Có thể nó sai và phạt được, cũng có thể nó bình thường.</p>`;draw()};
+  later(go,1100);
 }
 function punDone(z,san,extra=''){
   S.done=true;S.arrow=null;pzRecord(z,!S.errs);
@@ -160,17 +164,21 @@ function punDone(z,san,extra=''){
 }
 async function punMove(from,to){
   const z=S.pz,before=S.g.fen(),r=S.g.move({from,to,promotion:'q'});if(!r)return false;
-  S.sel=null;if(r.san===z.ans){punDone(z,r.san,'<p>Đúng rồi.</p>');return true}
+  S.sel=S.bad=S.arrow=null;const ans=z.seq[S.st];
+  if(r.san===ans){
+    const rep=z.seq[S.st+1]; if(!rep){punDone(z,r.san,'<p>Đúng rồi.</p>');return true}
+    S.busy=true;S.st+=2;S.tries=0;S.msg=`<b class="mv">${r.san}</b><p>Đúng. Nhưng chưa xong, xem đối phương đáp gì.</p>`;draw();
+    later(()=>{S.g.move(rep);S.busy=false;S.best=E.run(S.g.fen(),12);S.msg=`<p>Đối phương đáp <b class="mv">${rep}</b></p><p>Tính tiếp: nước của bạn là gì?</p>`;draw()},1000);return true}
   S.busy=true;S.msg='<p>Đang xem nước của bạn...</p>';draw();const tok=++S.tok,after=S.g.fen();
   const [x,y]=[await S.best,await E.run(after,12)];if(tok!==S.tok)return true;
   S.busy=false;
   const mate=S.g.in_checkmate(),loss=x&&y?Math.min(1000,x[0].s)+Math.min(1000,y[0].s):null;
-  if(mate||(loss!==null&&loss<60)){punDone(z,r.san,z.ans?`<p>Cũng tốt. Nước mẫu là <strong>${z.ans}</strong>.</p>`:'<p>Đúng rồi, một nước tốt.</p>');return true}
-  if(loss===null&&!z.ans){punDone(z,r.san,'<p>Máy cờ không chạy được nên chưa chấm nước này.</p>');return true}
+  if(mate||(loss!==null&&loss<60)){punDone(z,r.san,ans?`<p>Cũng tốt. Cách mẫu là <strong>${z.seq.slice(S.st).join(' ')}</strong>.</p>`:'<p>Đúng rồi, một nước tốt.</p>');return true}
+  if(loss===null&&!ans){punDone(z,r.san,'<p>Máy cờ không chạy được nên chưa chấm nước này.</p>');return true}
   S.g.undo();S.errs++;S.tries++;S.bad=[from,to];
-  const best=z.ans||(x?sanOf(before,x[0].pv[0]):'');
+  const best=ans||(x?sanOf(before,x[0].pv[0]):'');
   if(S.tries>1&&best){const g=new Chess(before);S.arrow=g.move(best)}
-  S.msg=`<p class="bad">${r.san} chưa phải nước tốt.</p>`+(y&&loss>=150?`<p>Đối phương có thể đáp ${sanOf(after,y[0].pv[0])}.</p>`:z.ans?'<p>Bạn đang bỏ lỡ một cơ hội lớn hơn.</p>':'')+(S.arrow?`<p>Hãy thử <strong>${best}</strong> theo mũi tên.</p>`:`<p>${HINT[z.kind]}</p>`);
+  S.msg=`<p class="bad">${r.san} chưa phải nước tốt.</p>`+(y&&loss>=150?`<p>Đối phương có thể đáp ${sanOf(after,y[0].pv[0])}.</p>`:ans?'<p>Bạn đang bỏ lỡ một cơ hội lớn hơn.</p>':'')+(S.arrow?`<p>Hãy thử <strong>${best}</strong> theo mũi tên.</p>`:`<p>${z.hint}</p>`);
   draw();return true;
 }
 
@@ -265,11 +273,11 @@ function draw(){
   $('modes').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
   $('say').innerHTML=S.msg;
   $('acts').innerHTML= S.pause?btn('undo','Đi lại',1)+btn('keep','Cứ chơi tiếp')
-   :S.mode==='pun'?(!S.pz?btn('next','Học bài tiếp theo',1):S.done?btn('pun','Câu tiếp theo',1)+btn('from','Chơi tiếp với máy')+btn('redo','Làm lại'):btn('tip','Gợi ý')+btn('pun','Câu khác'))
+   :S.mode==='pun'?(!S.pz?btn('next','Học bài tiếp theo',1):S.done?btn('pun','Câu tiếp theo',1)+btn('from','Chơi tiếp với máy')+btn('redo','Làm lại'):btn('tip','Gợi ý')+btn('pun','Câu khác'))+`<select id="pzl" aria-label="Độ khó"><option value="">Vừa sức</option><option value="1">Thêm câu dễ</option></select>`
    :S.mode==='play'?btn('undo','Đi lại',0,S.g.history().length<2)+btn('again','Ván mới',S.done)+`<select id="lvl" aria-label="Sức cờ của máy"><option value="easy">Máy dễ</option><option value="mid">Máy vừa</option><option value="hard">Máy khó</option></select>`
    :S.done?(S.mode==='learn'?btn('test','Tự đi lại',1)+btn('again','Học lại'):S.errs?btn('again','Đi lại lần nữa',1)+btn('learn','Xem lại bài'):(pzTodo().some(z=>z.need===l.id)?btn('punl','Luyện phạt lỗi',1)+btn('next','Bài tiếp theo'):btn('next','Bài tiếp theo',1))+btn('go','Chơi tiếp với máy')+btn('again','Đi lại'))
    :S.mode==='learn'?btn('back','Lùi',0,S.ply<2)+btn('test','Bỏ qua, kiểm tra luôn'):btn('hint','Gợi ý')+btn('again','Từ đầu');
-  if($('lvl'))$('lvl').value=level;
+  if($('lvl'))$('lvl').value=level; if($('pzl'))$('pzl').value=withEasy?'1':'';
   const show=S.mode==='learn'?l.moves.map(m=>m.san):S.g.history(),n=S.g.history().length;
   $('moves').innerHTML=show.map((m,i)=>(i%2?'':`<span>${i/2+1}.</span>`)+`<button data-i="${i}"${S.mode==='learn'?'':' disabled style="opacity:1"'}${i===n-1?' aria-current="true"':''}>${m}</button>`).join('');
   if(S.mode!=='learn')$('moves').scrollTop=1e4;
@@ -277,11 +285,11 @@ function draw(){
 function jump(n){S.touched=true;reset();S.g=new Chess();S.line.moves.slice(0,n).forEach(m=>S.g.move(m.san));S.ply=n;step()}
 $('moves').onclick=e=>{const i=e.target.dataset?.i;if(i!=null&&S.mode==='learn')jump(+i+1)};
 $('modes').onclick=e=>{const m=e.target.dataset?.m;if(m){S.touched=true;S.pause=S.custom=false;start(m)}};
-$('acts').addEventListener('change',e=>{if(e.target.id==='lvl')level=e.target.value});
+$('acts').addEventListener('change',e=>{if(e.target.id==='lvl')level=e.target.value;if(e.target.id==='pzl'){withEasy=!!e.target.value;try{localStorage.setItem('openings-easy',withEasy?'1':'')}catch{}start('pun')}});
 const top_=()=>scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
 const open_=(id,m)=>{S.touched=true;S.pause=S.custom=false;load(id,m);top_()};
 const A={undo,pun(){start('pun')},punl(){const z=pzTodo().find(z=>z.need===S.line.id);reset();S.mode='pun';pun(z)},redo(){const z=S.pz;reset();pun(z)},
-  tip(){if(!mine())return;if(!S.errs)S.errs++;S.msg=`<p>Đối phương đi <b class="mv">${S.pz.bad}</b></p><p>${HINT[S.pz.kind]}</p>`;draw()},
+  tip(){if(!mine())return;if(!S.errs)S.errs++;S.msg=`<p>Đối phương đi <b class="mv">${S.g.history().at(-1)}</b></p><p>${S.pz.hint}</p>`;draw()},
   from(){reset();S.mode='play';S.free=S.custom=true;turn()},keep(){S.pause=false;S.free=true;turn()},again(){S.pause=S.custom=false;start(S.mode)},test(){start('test')},learn(){start('learn')},hint,
   next(){open_(next()||PATH[0])},go(){reset();S.mode='play';S.free=true;turn()},back(){const me=S.line.moves.slice(0,S.ply).findLastIndex(m=>m.color===S.side);jump(Math.max(0,me))}};
 $('acts').onclick=e=>{const a=e.target.dataset?.a;if(a){S.touched=true;A[a]()}};

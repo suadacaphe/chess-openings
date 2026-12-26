@@ -1,4 +1,5 @@
 // Bài "Phạt lỗi": [id, bài cần thuộc trước, số nước đã đi trong bài đó, nước lạ của đối phương, cách đáp, gợi ý, giải thích].
+// Nước lạ có thể là một chuỗi "Bg4 h3 h5" (nước cuối là của đối phương). Cách đáp có thể là chuỗi: bạn, đối phương, bạn...
 // Cách đáp rỗng nghĩa là nước lạ này không sai: mọi nước tốt đều được chấp nhận, nước ghi trong giải thích chỉ là ví dụ.
 const HINT = {
   free:'Có quân nào vừa bước vào ô bạn đang canh không?',
@@ -7,6 +8,8 @@ const HINT = {
   fork:'Tìm nước đánh hai thứ cùng lúc, hoặc đuổi quân mà vẫn được lợi.',
   calm:'Tự hỏi: nước này có dọa gì không, có bỏ quân nào không? Nếu không thì cứ ra quân.',
 };
+// Câu dễ: chỉ một nước ăn quân lộ liễu. Mặc định không đưa ra.
+const EASY = new Set('it-1 it-2 it-3 it-6 it-8 it-11 it-12 it-13 it-15 be-2 be-3 be-4 be-5 be-6 be-7 be-10 be-13 be-14 be-20 be-21 bd-1 bd-4 bd-6 bd-7 wo-1 wo-3 wo-4 wo-6 wo-7 wo-8 wo-11 wo-12 wo-13 wo-14 wo-15 lo-2 lo-3'.split(' '));
 const PUZZLES = [
 ['it-1','it-main',9,'Nxe4','dxe4','bad','Đen đổi Mã lấy một tốt. Tốt e4 của bạn có tốt d3 đỡ, nên cứ ăn lại và hơn một quân.'],
 ['it-2','it-main',9,'Nd4','cxd4','bad','Ô d4 có tốt c3 của bạn canh. Đó chính là một lý do ta đi c3.'],
@@ -75,5 +78,39 @@ const PUZZLES = [
 ['ck-1','ck-classic',8,'Nf3','Bxe4','free','Tượng f5 đang đánh Mã e4 mà Trắng không đỡ cũng không chạy.'],
 ['ck-2','ck-fantasy',8,'dxe5','Qh4+','king','Tốt f đã đi nên đường chéo tới Vua hở. Nếu g3 thì Qxe4+ ăn luôn Xe h1.'],
 ['ck-3','ck-exchange',8,'g3','Nxd4','free','Tượng d3 che mất Hậu, nên tốt d4 không còn ai đỡ.'],
-].map(([id,need,n,bad,ans,kind,why])=>({id,need,n,bad,ans,kind,why}));
+
+// ----- Lỗi khó thấy: nước trông hợp lý, phải tính 2-3 nước mới phạt được -----
+['h-1','it-main',11,'d5','exd5 Nxd5 Qb3','Sau khi đổi ở d5, Mã Đen chỉ còn Hậu đỡ. Tìm nước đánh nhiều thứ cùng lúc.','Đen mở trung tâm khi chưa nhập thành. Hậu b3 dồn thêm lực vào d5 và đánh cả b7. Nếu Be6 đỡ thì Qxb7.'],
+['h-2','it-main',9,'Ng4','O-O','Đen dọa gì ở f2? Có nước nào vừa đỡ vừa ra quân không?','Đen đi Mã lần hai để dọa f2. Nhập thành là đỡ xong, còn Mã g4 đứng đó chẳng làm được gì. Bạn ra quân nhanh hơn.'],
+['h-3','it-main',11,'Bg4 h3 h5','hxg4 hxg4 Ng5','Đen muốn mở cột h cho Xe. Ăn được, nhưng sau đó Mã f3 nên đứng ở đâu để chặn Hậu Đen sang h4?','Bẫy này rất hay gặp trên mạng. Ăn Tượng được, vì Mã nhảy g5 vừa thoát vừa chặn Hậu Đen sang h4. Nếu để Hậu sang h4 thì bạn có thể bị chiếu hết.'],
+['h-4','it-two',7,'Na5','Nxe5 Nxc4 Nxc4','Mã c6 vừa rời đi thì ai còn đỡ e5?','Mã c6 bỏ việc đỡ e5 để đuổi Tượng. Đen lấy được Tượng nhưng bạn lời một tốt trung tâm. Ăn lại bằng Mã, vì dxc4 sẽ để Mã e5 bị Qe7 đánh.'],
+['h-5','it-h6',7,'d6 dxe5 Nxe5','Nxe5 dxe5 Bxf7+','Khi các tốt giữa đã đổi hết, Hậu d8 chỉ còn ai canh?','Cột d mở ra và chỉ Vua đỡ Hậu d8. Bxf7+ kéo Vua đi: nếu Kxf7 thì Qxd8 mất Hậu, nên Đen phải để mất tốt và quyền nhập thành.'],
+['h-6','it-h6',7,'d6 dxe5 dxe5','Qxd8+ Kxd8 Bxf7','Đổi một cặp quân trước, rồi xem f7 còn ai canh.','Đổi Hậu để Vua Đen rời e8. Khi đó f7 không còn ai đỡ, bạn lời một tốt và Đen mất nhập thành.'],
+['h-7','it-nd4',13,'Bd7','Qb3 Qe7 Qxb7','Tượng c8 vừa đi thì ô nào mất người canh? Nhớ cả f7.','Tượng rời c8 nên b7 trống. Qb3 đánh cả f7 và b7, Đen chỉ đỡ được một.'],
+['h-8','it-nd4',7,'d5','Bb5+ Bd7 Bxd7+ Qxd7 Nb3','Cả Tượng c4 lẫn Mã d4 đều bị đánh. Nước nào cứu được cả hai?','Hai quân cùng bị tốt đánh, nên phải dùng nước chiếu để được thêm nhịp. Đổi Tượng xong mới cất Mã, và bạn vẫn hơn một quân.'],
+['h-9','it-legal',7,'h6','Nxe5 dxe5 Qxg4','Mã Đen có ở c6 không? Vậy ô e5 và Tượng g4 thật ra có được đỡ không?','Vẫn ý tưởng bẫy Légal. Đen chưa có Mã c6 nên bạn ăn e5: nếu Bxd1 thì Bxf7+ Ke7 Nd5 chiếu hết, còn dxe5 thì Qxg4 lời một tốt.'],
+['h-10','it-legal',7,'Nc6','','Bẫy Nxe5 có còn chạy không khi Mã Đen đã ở c6?','Lần này Nxe5 là sai: Mã c6 ăn lại và che cho Tượng g4. Cứ đi h3, d3 hoặc nhập thành.'],
+['h-11','it-legal',7,'Nc6 h3 Bh5','Nxe5 Nxe5 Qxh5 Nxc4 Qb5+','Tượng ở h5 không còn được Mã e5 che như khi ở g4. Tính tiếp tới nước chiếu.','Tượng lùi về h5 nên Mã e5 không đỡ được nó nữa. Đen ăn lại Tượng c4, nhưng Qb5+ vừa chiếu vừa bắt Mã c4. Bạn lời một tốt.'],
+['h-12','wo-pirc',7,'Bd7','e5 dxe5 dxe5','Ô lui quen thuộc của Mã f6 là ô nào, và ai đang chiếm nó?','Tượng chiếm đúng ô lui d7 của Mã. Đẩy e5 làm Mã phải nhảy ra chỗ xấu và bạn giành cả trung tâm.'],
+['h-13','wo-sic-nf6',13,'dxe5 Nxe5 a6','Nxf7 Kxf7 Qf3+ Kg8 Bxd5+','Vua Đen còn ở giữa. f7 yếu, và Mã d5 đang bị Tượng ngắm.','Thí Mã để kéo Vua ra. Qf3+ vừa chiếu vừa đánh Mã d5, và khi Tượng ăn d5 cũng là chiếu.'],
+['h-14','wo-sic-nf6',13,'dxe5 Nxe5 f6','Qh5+ g6 Nxg6 hxg6 Qxh8','Tốt f vừa mở đường chéo nào tới Vua?','f6 định đuổi Mã nhưng mở đường chéo h5-e8. Sau g6, bạn thí Mã để mở cột h và ăn Xe.'],
+['h-15','wo-sic-nc6',13,'Bxf3','Nxd5 Bxd1 Nc7+ Kd8 Nxa8','Đừng ăn lại theo phản xạ. Hậu Đen đang đứng ở đâu?','Bỏ Hậu để ăn Hậu, rồi Mã chiếu ở c7 bắt luôn Xe. Nếu ăn lại f3 ngay, Đen có Qxd4.'],
+['h-16','wo-sic-nc6',5,'Nf6','d5 Ne5 f4','Hai tốt giữa của bạn có thể đuổi được quân nào?','Đen để bạn vừa chiếm trung tâm vừa đuổi Mã. Mã càng chạy, bạn càng được thêm nước.'],
+['h-17','wo-scandi',5,'Qe5+','Be2 Bg4 d4','Chặn chiếu bằng quân nào thì vừa an toàn vừa ra quân?','Chặn chiếu mà vẫn ra quân, rồi d4 đuổi Hậu. Hậu Đen đi ba lần, bạn đã có thế tốt hơn hẳn.'],
+['h-18','wo-scandi',9,'Bg4','h3 Bh5 g4 Bg6 Ne5','Đuổi Tượng, rồi tìm ô mạnh nhất cho Mã. Hậu a5 đang ở xa.','Hậu Đen ở a5 nên không gây rắc rối cho cánh Vua của bạn. Đuổi Tượng rồi cắm Mã vào e5, bạn giành thế chủ động.'],
+['h-19','be-qh5',8,'Nh3','Nd4 Qd3 d5','Trắng chưa có quân nào canh d4. Sau đó hãy mở đường cho Tượng c8.','Mã d4 đuổi Hậu, rồi d5 đánh Tượng c4 và mở đường cho Tượng c8 nhìn vào Mã h3. Trắng không đỡ kịp.'],
+['h-20','be-qh5',8,'Qb3','Nd4 Bxf7+ Ke7 Qc4 b5','Đánh Hậu trước. Khi bị chiếu ở f7, đừng ăn ngay: Hậu b3 đang đỡ Tượng.','Trắng ghép Hậu và Tượng vào f7. Mã d4 đánh Hậu, Ke7 né chiếu, rồi b5 đuổi Hậu tiếp. Tượng f7 mất người đỡ và bị bắt.'],
+['h-21','be-bc4',10,'O-O','Bg4 Qg3 Bxe2','Hậu f3 và Mã e2 đang đứng trên cùng một đường chéo.','Bg4 đánh Hậu, và Mã e2 nằm ngay sau nó. Hậu chạy là mất Mã.'],
+['h-22','be-four',10,'d3','dxc4','Trắng đỡ e4, nhưng quân còn lại thì sao?','Tốt d3 đỡ được Mã nhưng Tượng c4 vẫn bị ăn. Nếu Trắng ăn lại dxc4 thì Qxd1+ làm Vua mất quyền nhập thành; nếu không, bạn ăn tiếp d3.'],
+['h-23','be-ruy',14,'d4 Nxd4 Nxd4 exd4 Qxd4','c5 Qc3 c4','Hậu d4 và Tượng b3 của Trắng cùng nằm trong tầm các tốt cánh Hậu của bạn.','Bẫy Thuyền Noah, một cái bẫy rất cổ. c5 đuổi Hậu, c4 nhốt Tượng b3. Trắng mất Tượng đổi hai tốt.'],
+['h-24','be-center',12,'O-O-O Re8 Qd3','Bxc3 Bxc3 Nxe4','Quân nào đang đỡ e4? Loại nó đi.','Mã c3 là quân đỡ e4. Đổi nó rồi ăn e4, Mã của bạn có Xe e8 đỡ phía sau.'],
+['h-25','be-italian',8,'Qb3','O-O','Trắng dọa f7. Có cách nào vừa đỡ vừa ra quân?','Hậu và Tượng cùng nhắm f7. Nhập thành là Xe đỡ luôn f7, sau đó bạn có Na5 đánh cả Hậu lẫn Tượng.'],
+['h-26','be-italian-d4',10,'e5','d5 exf6 dxc4','Mã bị đánh. Thay vì chạy, bạn có thể đánh lại quân nào?','Nguyên tắc: bị tốt e5 đuổi Mã khi Tượng Trắng ở c4 thì nghĩ tới d5. Đây không phải đòn thắng quân, mà là cách giữ thế cân bằng thay vì bị đuổi chạy.'],
+['h-27','be-scotch',8,'e5','Nxe5 Qe2 Qe7','Tốt e5 có ai đỡ không? Sau đó Trắng sẽ ghim Mã theo cột e, bạn chuẩn bị gì?','Ăn được, miễn là bạn thấy trước Qe2 và có Qe7 đỡ. Tính trước một nước đáp của đối phương trước khi ăn tốt.'],
+['h-28','be-vienna',4,'Bc4','Nxe4 Nxe4 d5','Bạn đã học đòn này ở bài Bốn Mã.','Bc4 không hẳn sai, nhưng cho bạn dùng lại đòn chĩa đôi: tạm bỏ Mã rồi d5 đánh cùng lúc Tượng và Mã. Nếu Trắng đáp Qh5 dọa chiếu hết thì Nd6 là đỡ được.'],
+['h-29','be-vienna',8,'d3','Nxc3','Qh4+ trông hấp dẫn. Hãy tính g3 rồi Nf3 trước khi đi.','Đổi Mã là đủ tốt. Qh4+ g3 Nxg3 trông đẹp nhưng Trắng có Nf3 đuổi Hậu, bạn không thắng được gì chắc chắn.'],
+['h-30','bd-bdg',4,'f3','e5 dxe5 Qxd1+','Trắng chưa ra quân nào mà đã đẩy hai tốt. Mở trung tâm được không?','Trắng thí tốt sai thứ tự. e5 phá trung tâm ngay, và nếu dxe5 thì đổi Hậu làm Vua Trắng kẹt ở giữa.'],
+['h-31','bd-london',6,'dxc5','e6 b4 a5','Có cần lấy lại tốt ngay không? Tượng nào đang chờ ăn ở c5?','Không cần vội. e6 mở đường cho Tượng f8 lấy lại tốt. Nếu Trắng cố giữ bằng b4 thì a5 phá chuỗi tốt.'],
+['h-32','bd-london',12,'Ne5','','Mã e5 trông đáng sợ, nhưng nó có dọa gì cụ thể không?','Trắng cắm Mã vào e5, đúng kế hoạch London. Không có gì để phạt: nhập thành, Qc7 hoặc đổi bớt quân đều ổn.'],
+].map(([id,need,n,bad,ans,kind,why])=>({id,need,n,pre:bad.split(' '),bad:bad.split(' ').at(-1),seq:ans?ans.split(' '):[],hint:HINT[kind]||kind,why,easy:EASY.has(id)}));
 if (typeof module !== 'undefined') module.exports = PUZZLES;
