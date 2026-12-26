@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>Sổ khai cuộc</title>
+<meta name="claude:search" content="Ứng dụng học khai cuộc cờ vua bằng tiếng Việt cho người mới, khoảng 600 điểm. Người dùng đi từng nước theo mũi tên và lời giải thích, tự kiểm tra lại, ôn theo lịch lặp lại ngắt quãng, đấu tiếp với máy Stockfish và dán PGN để soi ván. Bàn cờ xanh mòng két, điểm nhấn san hô. Chess opening trainer, repertoire drill, spaced repetition.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#0f4c5c"><meta name="apple-mobile-web-app-title" content="Khai cuộc"><meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#06181c);--ink:light-dark(#0b2a31,#e6f2ef);--soft:light-dark(#4a6469,#a3bcbb);--band:light-dark(#0f4c5c,#0a333e);--line:light-dark(#d5e1df,#1d3b41);--tint:light-dark(#e4f0ec,#0f2b31);--hot:#ff6b47;--link:light-dark(#0f5f70,#7fd0cd);--bad:light-dark(#b3261e,#ff9a8a);--dk:#3f8f90;--lt:#e9f2ea}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+.in{max-width:1180px;margin:auto;padding-inline:16px}
+.band{background:var(--band);color:#fff}
+header .in{display:flex;gap:20px;align-items:center;justify-content:space-between;padding-block:14px}
+h1{font-size:24px;font-weight:800;margin:0;line-height:1.1}h2{font-size:32px;font-weight:800;line-height:1.1;margin:0 0 8px}h3{font-size:20px;line-height:1.2;margin:0}
+p{margin:0;max-width:68ch}
+button,select{font:inherit;font-weight:600;min-height:44px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--link)}button:disabled{opacity:.45;cursor:default}
+.go{background:var(--hot);border-color:var(--hot);color:#240b03}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.top .in{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;padding-block:6px 32px;align-items:start}
+#board{position:relative;width:100%;max-width:min(620px,calc(100vh - 110px));margin:auto;aspect-ratio:1;border-radius:6px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;background:conic-gradient(var(--dk) 25%,var(--lt) 0 50%,var(--dk) 0 75%,var(--lt) 0) 0 0/25% 25%}
+#board .p{position:absolute;width:12.5%;height:12.5%;left:0;top:0;transition:transform .2s;pointer-events:none}
+#board .p.drag{transition:none;z-index:5}
+#board .p svg{width:100%;height:100%;display:block}
+#board .m{position:absolute;width:12.5%;height:12.5%;pointer-events:none}
+.m.last{background:#ffd34d80}.m.sel{background:#ff6b4799}.m.err{background:#d9281ea6}.m.hint{box-shadow:inset 0 0 0 4px var(--hot)}
+.m.dot::after{content:"";position:absolute;inset:36%;border-radius:50%;background:#0b2a3166}.m.cap::after{content:"";position:absolute;inset:6%;border-radius:50%;border:4px solid #0b2a3166}
+.m.cur{outline:3px solid #0b2a31;outline-offset:-3px}
+#board .c{position:absolute;font-size:13px;font-weight:600;line-height:1;pointer-events:none}
+#arrow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+.panel{background:var(--bg);color:var(--ink);border-radius:10px;padding:18px;display:grid;gap:14px;align-content:start}
+.sub{color:var(--soft);font-size:14px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--tint);border-radius:10px;padding:4px}
+.seg button{border:0;background:none;padding:6px 4px}.seg [aria-pressed=true]{background:light-dark(#0f4c5c,#2b707a);color:#fff}
+#say{min-height:130px;display:grid;gap:8px;align-content:start}
+#say b.mv{font-size:28px;font-weight:800;line-height:1.1;display:block}
+#say .them{color:var(--soft)}#say .bad{color:var(--bad);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+#moves{display:flex;flex-wrap:wrap;gap:2px;font-size:15px;max-height:148px;overflow:auto}
+#moves button{min-height:36px;padding:4px 7px;border:0;font-weight:400;background:none}#moves span{padding:6px 0 0 6px;color:var(--soft)}
+#moves [aria-current]{background:var(--tint);font-weight:800}
+main section{padding-block:40px}
+#today{font-size:14px;margin-top:3px}header button{flex:none}
+#courses{display:grid;gap:36px;margin-top:24px}
+.course>div:first-child{display:flex;flex-wrap:wrap;gap:10px 20px;justify-content:space-between;align-items:end;margin-bottom:10px}
+.lines{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));column-gap:28px;border-top:2px solid var(--ink)}
+.lines button{display:flex;gap:12px;justify-content:space-between;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 4px;background:none;font-weight:600}
+.lines button:hover,.lines [aria-current]{background:var(--tint)}
+.st{flex:none;text-align:right;font-size:13px;font-weight:400;color:var(--soft)}
+.bar{display:flex;gap:3px;justify-content:flex-end;margin-bottom:3px}.bar i{width:12px;height:8px;background:var(--line);border-radius:2px}.bar i.on{background:var(--hot)}
+.tint{background:var(--tint)}
+textarea{width:100%;min-height:150px;resize:vertical;font:16px/1.4 inherit;font-family:inherit;padding:12px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.stack2{display:grid;gap:12px;align-content:start}
+#rep{display:grid;gap:18px;align-content:start}
+fieldset{border:0;padding:0;margin:0;display:flex;gap:20px}label{display:inline-flex;gap:8px;align-items:center;min-height:44px}input[type=radio]{width:20px;height:20px;accent-color:var(--hot)}
+footer{padding-block:24px;font-size:14px}footer a{color:#fff}
+[hidden]{display:none!important}
+@media(max-width:760px){.top .in,.two{grid-template-columns:minmax(0,1fr)}.top .in{gap:12px;padding-block:0 20px;padding-inline:8px}#board{max-width:min(100%,620px)}header .in{padding-block:10px}.panel{padding:14px}h2{font-size:28px}#say{min-height:120px}}
+@media(prefers-reduced-motion:reduce){#board .p{transition:none}}
+</style></head><body>
+<header class="band"><div class="in"><div><h1>Sổ khai cuộc</h1><p id="today"></p></div><button class="go" id="next">Bài tiếp theo</button></div></header>
+<main>
+<div class="band top"><div class="in">
+ <div id="board" tabindex="0" role="application" aria-label="Bàn cờ. Dùng phím mũi tên để di chuyển ô, Enter để chọn."></div>
+ <div class="panel">
+  <div><p class="sub" id="cname"></p><h3 id="lname"></h3></div>
+  <div class="seg" id="modes"><button data-m="learn">Học</button><button data-m="test">Kiểm tra</button><button data-m="play">Đấu máy</button></div>
+  <div id="say" aria-live="polite"></div>
+  <div class="row" id="acts"></div>
+  <div id="moves"></div>
+  <p class="sub">N là Mã, B là Tượng, R là Xe, Q là Hậu, K là Vua. O-O là nhập thành.</p>
+ </div>
+</div></div>
+<section><div class="in"><h2>Lộ trình của bạn</h2>
+<p>Học xong phải tự đi lại không sai mới tính là thuộc. App sẽ nhắc ôn sau 1, 3, 7, 14, 30 rồi 60 ngày. Năm vạch đầy là đã thành thạo.</p>
+<div id="courses"></div></div></section>
+<section class="tint"><div class="in two">
+ <div class="stack2"><h2>Soi ván của bạn</h2>
+ <p>Trên chess.com, mở ván đã chơi, bấm Chia sẻ, chọn PGN rồi chép và dán vào đây. App sẽ chỉ ra chỗ bạn rời khai cuộc và sai lầm lớn nhất ở đầu ván.</p>
+ <textarea id="pgn" aria-label="PGN của ván cờ" placeholder="1. e4 e5 2. Nf3 ..."></textarea>
+ <fieldset id="who"><label><input type="radio" name="who" id="who-w" value="w" checked>Tôi cầm Trắng</label><label><input type="radio" name="who" id="who-b" value="b">Tôi cầm Đen</label></fieldset>
+ <div class="row"><button class="go" id="scan">Soi ván</button></div></div>
+ <div id="rep"><p class="sub">Kết quả sẽ hiện ở đây.</p></div>
+</div></section>
+<section><div class="in two">
+ <div class="stack2"><h2>Sao lưu tiến độ</h2>
+ <p>Dùng để chuyển tiến độ sang máy khác. Ở máy cũ, bấm Lấy mã rồi chép mã. Ở máy mới, dán mã vào ô rồi bấm Khôi phục. Hai bên được gộp lại, không mất bài nào.</p>
+ <textarea id="code" aria-label="Mã sao lưu" placeholder="Dán mã sao lưu vào đây" style="min-height:90px"></textarea>
+ <div class="row"><button id="exp">Lấy mã</button><button id="imp">Khôi phục</button></div><p id="bmsg" aria-live="polite"></p></div>
+ <div class="stack2" id="inst" hidden><h2>Cài lên điện thoại</h2>
+ <p><strong>iPhone:</strong> mở trang này bằng Safari, bấm nút Chia sẻ, chọn Thêm vào Màn hình chính.</p>
+ <p><strong>Android:</strong> mở bằng Chrome, bấm menu ba chấm, chọn Cài đặt ứng dụng hoặc Thêm vào màn hình chính.</p>
+ <p>Mở app một lần khi có mạng, sau đó học được cả khi mất mạng.</p></div>
+</div></section>
+</main>
+<footer class="band"><div class="in"><p id="sync">Tiến độ đang lưu trên máy này.</p><p>Máy cờ: <a href="https://github.com/niklasf/stockfish.js">Stockfish.js 10</a> (GPLv3). Hình quân cờ: Colin M.L. Burnett (CC BY-SA 3.0).</p></div></footer>
+<script src="chess.js"></script><script src="courses.js"></script><script src="pieces.js"></script>
+<script src="app.js"></script>
+</body></html>
