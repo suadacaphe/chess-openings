@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8">
 <title>Sổ khai cuộc</title>
-<meta name="claude:search" content="Ứng dụng học khai cuộc cờ vua bằng tiếng Việt cho người mới, khoảng 600 điểm. Người dùng đi từng nước theo mũi tên và lời giải thích, tự kiểm tra lại, ôn theo lịch lặp lại ngắt quãng, đấu tiếp với máy Stockfish và dán PGN để soi ván. Bàn cờ xanh mòng két, điểm nhấn san hô. Chess opening trainer, repertoire drill, spaced repetition.">
+<meta name="claude:search" content="Ứng dụng học khai cuộc cờ vua bằng tiếng Việt cho người mới, khoảng 600 điểm. Người dùng đi từng nước theo mũi tên và lời giải thích, tự kiểm tra lại, ôn theo lịch lặp lại ngắt quãng, đấu tiếp với máy Stockfish, luyện cách phạt nước sai của đối thủ và dán PGN để soi ván. Bàn cờ xanh mòng két, điểm nhấn san hô. Chess opening trainer, repertoire drill, spaced repetition.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0f4c5c"><meta name="apple-mobile-web-app-title" content="Khai cuộc"><meta name="mobile-web-app-capable" content="yes">
@@ -33,8 +33,8 @@ button:hover{border-color:var(--link)}button:disabled{opacity:.45;cursor:default
 #arrow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
 .panel{background:var(--bg);color:var(--ink);border-radius:10px;padding:18px;display:grid;gap:14px;align-content:start}
 .sub{color:var(--soft);font-size:14px}
-.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--tint);border-radius:10px;padding:4px}
-.seg button{border:0;background:none;padding:6px 4px}.seg [aria-pressed=true]{background:light-dark(#0f4c5c,#2b707a);color:#fff}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--tint);border-radius:10px;padding:4px}
+.seg button{border:0;background:none;padding:6px 2px;font-size:15px}.seg [aria-pressed=true]{background:light-dark(#0f4c5c,#2b707a);color:#fff}
 #say{min-height:130px;display:grid;gap:8px;align-content:start}
 #say b.mv{font-size:28px;font-weight:800;line-height:1.1;display:block}
 #say .them{color:var(--soft)}#say .bad{color:var(--bad);font-weight:600}
@@ -68,7 +68,7 @@ footer{padding-block:24px;font-size:14px}footer a{color:#fff}
  <div id="board" tabindex="0" role="application" aria-label="Bàn cờ. Dùng phím mũi tên để di chuyển ô, Enter để chọn."></div>
  <div class="panel">
   <div><p class="sub" id="cname"></p><h3 id="lname"></h3></div>
-  <div class="seg" id="modes"><button data-m="learn">Học</button><button data-m="test">Kiểm tra</button><button data-m="play">Đấu máy</button></div>
+  <div class="seg" id="modes"><button data-m="learn">Học</button><button data-m="test">Kiểm tra</button><button data-m="play">Đấu máy</button><button data-m="pun">Phạt lỗi</button></div>
   <div id="say" aria-live="polite"></div>
   <div class="row" id="acts"></div>
   <div id="moves"></div>
@@ -76,7 +76,7 @@ footer{padding-block:24px;font-size:14px}footer a{color:#fff}
  </div>
 </div></div>
 <section><div class="in"><h2>Lộ trình của bạn</h2>
-<p>Học xong phải tự đi lại không sai mới tính là thuộc. App sẽ nhắc ôn sau 1, 3, 7, 14, 30 rồi 60 ngày. Năm vạch đầy là đã thành thạo.</p>
+<p>Học xong phải tự đi lại không sai mới tính là thuộc. App sẽ nhắc ôn sau 1, 3, 7, 14, 30 rồi 60 ngày. Năm vạch đầy là đã thành thạo. Đấu máy và Phạt lỗi chỉ dùng những bài bạn đã thuộc.</p>
 <div id="courses"></div></div></section>
 <section class="tint"><div class="in two">
  <div class="stack2"><h2>Soi ván của bạn</h2>
@@ -98,6 +98,6 @@ footer{padding-block:24px;font-size:14px}footer a{color:#fff}
 </div></section>
 </main>
 <footer class="band"><div class="in"><p id="sync">Tiến độ đang lưu trên máy này.</p><p>Máy cờ: <a href="https://github.com/niklasf/stockfish.js">Stockfish.js 10</a> (GPLv3). Hình quân cờ: Colin M.L. Burnett (CC BY-SA 3.0).</p></div></footer>
-<script src="chess.js"></script><script src="courses.js"></script><script src="pieces.js"></script>
+<script src="chess.js"></script><script src="courses.js"></script><script src="pieces.js"></script><script src="puzzles.js"></script>
 <script src="app.js"></script>
 </body></html>

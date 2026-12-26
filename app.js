@@ -23,8 +23,10 @@ const first=['it-main','it-two','be-qh5','be-italian','bd-london','wo-scandi','i
 const PATH=[...first,...COURSES.filter(c=>!c.opt).flatMap(c=>c.lines.map(l=>l.id)).filter(i=>!first.includes(i))];
 
 // ---------- Tiến độ: localStorage + kho riêng theo tài khoản ----------
-let prog={lines:{},news:{}};
+let prog={lines:{},news:{},pz:{}};
+const PZ={}; for(const z of PUZZLES)PZ[z.id]=z;
 const merge=o=>{if(!o||!o.lines)return;for(const i in o.lines)if(LINES[i]&&!(prog.lines[i]?.t>=o.lines[i].t))prog.lines[i]=o.lines[i];
+  for(const i in o.pz||{})if(PZ[i]&&!(prog.pz[i]?.t>=o.pz[i].t))prog.pz[i]=o.pz[i];
   for(const d in o.news||{})prog.news[d]=Math.max(prog.news[d]||0,o.news[d])};
 try{merge(JSON.parse(localStorage.getItem('openings-v1')))}catch{}
 let ref=null,ready=false,writing=false,again=false;
@@ -51,6 +53,15 @@ const save=()=>{try{localStorage.setItem('openings-v1',JSON.stringify(prog))}cat
 const P=id=>prog.lines[id], due=id=>P(id)&&P(id).due<=day();
 const dues=()=>Object.keys(LINES).filter(due).sort((a,b)=>P(a).due<P(b).due?-1:1);
 const next=()=>dues().find(i=>i!==S.line?.id)||dues()[0]||PATH.find(i=>!P(i)&&i!==S.line?.id)||PATH.find(i=>!P(i));
+// Câu "Phạt lỗi": chỉ mở khi đã thuộc bài liên quan. Ưu tiên câu đến hạn, rồi câu mới, rồi câu lâu chưa gặp.
+const opened=()=>PUZZLES.filter(z=>P(z.need));
+const pzTodo=()=>[...opened().filter(z=>prog.pz[z.id]?.due<=day()),...opened().filter(z=>!prog.pz[z.id])];
+const pzNext=()=>{const not=z=>z!==S.pz,old=opened().sort((a,b)=>(prog.pz[a.id]?.t||0)-(prog.pz[b.id]?.t||0));return pzTodo().find(not)||old.find(not)||old[0]};
+function pzRecord(z,clean){
+  const o=prog.pz[z.id],n={...(o||{b:0}),t:Date.now()};
+  if(clean){if(!o||o.due<=day()){n.b=Math.min(6,n.b+1);n.due=day(STEPS[n.b])}}else{n.b=Math.max(1,n.b-2);n.due=day(1)}
+  prog.pz[z.id]=n;save();lists();
+}
 function record(l,clean){
   const o=P(l.id),n={...(o||{b:0}),t:Date.now()};
   if(clean){ if(!o){prog.news[day()]=(prog.news[day()]||0)+1} if(!o||due(l.id)){n.b=Math.min(6,n.b+1);n.due=day(STEPS[n.b])} }
@@ -88,7 +99,7 @@ const reset=()=>{clearTimeout(timer);S.tok++;Object.assign(S,{sel:null,hint:null
 function load(id,mode){
   S.line=LINES[id];S.side=S.line.course.side; if(!mode)mode=P(id)?'test':'learn'; start(mode);
 }
-function start(mode){reset();S.mode=mode;S.g=new Chess();S.ply=0;S.errs=0;S.tries=0;S.free=false;S.best=null;lists();mode==='play'?turn():step()}
+function start(mode){reset();S.side=S.line.course.side;S.custom=S.pause=false;S.mode=mode;if(mode==='pun'){pun();return}S.g=new Chess();S.ply=0;S.errs=0;S.tries=0;S.free=false;S.best=null;lists();mode==='play'?turn():step()}
 const mine=()=>S.g.turn()===S.side&&!S.busy&&!S.done&&!S.g.game_over();
 
 // Học và Kiểm tra: đi theo bài
@@ -134,22 +145,53 @@ function hint(){
   if(S.hint){S.arrow=m;S.msg=`<b class="mv">${m.san}</b><p>${m.note}</p>`}else{S.hint=m.from;S.msg='<p>Quân cần đi đang được khoanh. Bấm gợi ý lần nữa để xem nước đi.</p>'} draw();
 }
 
-// Đấu máy: theo sách rồi tới Stockfish
-const book=()=>S.free?null:S.line.course.book[key(S.g.fen())];
+// Phạt lỗi: đối phương đi một nước lạ trong thế cờ đã học
+function pun(z=pzNext()){
+  S.pz=z;S.errs=S.tries=0;S.g=new Chess();
+  if(!z){S.done=true;S.msg='<b class="mv">Chưa mở</b><p>Thuộc bài đầu tiên rồi quay lại đây. Mỗi bài bạn thuộc sẽ mở thêm vài câu, với những thế cờ bạn đã quen.</p>';draw();return}
+  const l=LINES[z.need];S.line=l;S.side=l.course.side;l.moves.slice(0,z.n).forEach(m=>S.g.move(m.san));
+  S.busy=true;S.msg=`<p class="them">Từ bài đã học: ${l.name}</p><p>Đối phương sắp đi một nước lạ...</p>`;draw();
+  later(()=>{S.g.move(z.bad);S.busy=false;S.best=E.run(S.g.fen(),12);
+    S.msg=`<p>Đối phương đi <b class="mv">${z.bad}</b></p><p>Nước này không có trong bài. Bạn đáp thế nào? Có thể nó sai và phạt được, cũng có thể nó bình thường.</p>`;draw()},1100);
+}
+function punDone(z,san,extra=''){
+  S.done=true;S.arrow=null;pzRecord(z,!S.errs);
+  S.msg=`<b class="mv">${san}</b>${extra}<p>${z.why}</p>`;draw();
+}
+async function punMove(from,to){
+  const z=S.pz,before=S.g.fen(),r=S.g.move({from,to,promotion:'q'});if(!r)return false;
+  S.sel=null;if(r.san===z.ans){punDone(z,r.san,'<p>Đúng rồi.</p>');return true}
+  S.busy=true;S.msg='<p>Đang xem nước của bạn...</p>';draw();const tok=++S.tok,after=S.g.fen();
+  const [x,y]=[await S.best,await E.run(after,12)];if(tok!==S.tok)return true;
+  S.busy=false;
+  const mate=S.g.in_checkmate(),loss=x&&y?Math.min(1000,x[0].s)+Math.min(1000,y[0].s):null;
+  if(mate||(loss!==null&&loss<60)){punDone(z,r.san,z.ans?`<p>Cũng tốt. Nước mẫu là <strong>${z.ans}</strong>.</p>`:'<p>Đúng rồi, một nước tốt.</p>');return true}
+  if(loss===null&&!z.ans){punDone(z,r.san,'<p>Máy cờ không chạy được nên chưa chấm nước này.</p>');return true}
+  S.g.undo();S.errs++;S.tries++;S.bad=[from,to];
+  const best=z.ans||(x?sanOf(before,x[0].pv[0]):'');
+  if(S.tries>1&&best){const g=new Chess(before);S.arrow=g.move(best)}
+  S.msg=`<p class="bad">${r.san} chưa phải nước tốt.</p>`+(y&&loss>=150?`<p>Đối phương có thể đáp ${sanOf(after,y[0].pv[0])}.</p>`:z.ans?'<p>Bạn đang bỏ lỡ một cơ hội lớn hơn.</p>':'')+(S.arrow?`<p>Hãy thử <strong>${best}</strong> theo mũi tên.</p>`:`<p>${HINT[z.kind]}</p>`);
+  draw();return true;
+}
+
+// Đấu máy: chỉ theo những bài đã thuộc, rồi tới Stockfish
+const known=(c,k)=>{const o={};for(const m in c.book[k]||{}){const ids=c.book[k][m].filter(P);if(ids.length)o[m]=ids}return Object.keys(o).length?o:null};
+const book=()=>S.free?null:known(S.line.course,key(S.g.fen()));
+const none=()=>!S.line.course.lines.some(l=>P(l.id));
 function turn(){
   S.sel=null;S.arrow=null;S.bad=null;S.busy=false;
   if(S.g.game_over()){S.done=true;S.msg=`<b class="mv">${S.g.in_checkmate()?(S.g.turn()===S.side?'Bạn bị chiếu hết':'Bạn thắng, chiếu hết'):'Ván hòa'}</b>`;draw();return}
   if(S.g.turn()!==S.side){reply();return}
   const last=S.g.history().at(-1),b=book(); S.best=null;
-  S.msg=(last?`<p>Đối phương đi <strong>${last}</strong>.</p>`:'')+(b?'<p>Vẫn còn trong khai cuộc. Bạn nhớ nước tiếp theo chứ?</p>':'<p>Đã hết phần thuộc lòng. Tìm nước tốt nhất: có quân nào bị đánh không, còn quân nào chưa ra không?</p>');
-  if(!b){S.free=true;S.best=E.run(S.g.fen(),10)}
+  S.msg=(last?`<p>Đối phương đi <strong>${last}</strong>.</p>`:'')+(b?'<p>Thế này bạn đã học. Bạn nhớ nước tiếp theo chứ?</p>':!S.free&&none()?'<p>Bạn chưa thuộc bài nào của khai cuộc này, nên app sẽ không nhắc sách. Cứ ra quân, chiếm trung tâm và nhập thành.</p>':'<p>Đã hết phần bạn đã học. Tìm nước tốt nhất: có quân nào bị đánh không, còn quân nào chưa ra không?</p>');
+  if(!b)S.best=E.run(S.g.fen(),10);
   draw();
 }
 async function reply(){
-  S.busy=true; const b=book(), tok=S.tok;
+  S.busy=true; const b=book()||(!S.free&&none()?S.line.course.book[key(S.g.fen())]:null), tok=S.tok;
   if(b){const ms=Object.keys(b),pool=ms.flatMap(m=>b[m].map(()=>m));S.msg='<p>Đối phương đang nghĩ...</p>';draw();
     later(()=>{S.g.move(pool[Math.random()*pool.length|0]);turn()},600);return}
-  S.free=true;S.msg='<p>Máy đang nghĩ...</p>';draw();
+  S.msg='<p>Máy đang nghĩ...</p>';draw();
   const lv=$('lvl')?.value||level, r=await E.run(S.g.fen(),lv==='hard'?13:7,lv==='hard'?1:5,1200);
   if(tok!==S.tok)return;
   let u; if(r){const room={easy:140,mid:50,hard:0}[lv];const ok=r.filter(x=>r[0].s-x.s<=room);const p=lv==='easy'&&Math.random()<.2?r:ok;u=p[Math.random()*p.length|0].pv[0]}
@@ -169,8 +211,8 @@ async function playMove(from,to){
       S.msg=`<p class="bad">Khoan đã, ${r.san} mất khoảng ${loss>2000?'cả ván':(loss/100).toFixed(1).replace('.',',')+' tốt'}.</p><p>Đối phương có thể đáp ${sanOf(S.g.fen(),y[0].pv[0])}. Nước tốt hơn: <strong>${sanOf(before,x[0].pv[0])}</strong>.</p>`;draw();return true}}
   turn();return true;
 }
-function undo(){S.tok++;clearTimeout(timer);S.done=S.pause=false;S.g.undo();if(S.g.turn()!==S.side)S.g.undo();S.free=!S.line.course.book[key(S.g.fen())];turn()}
-const tryMove=(a,b)=>{S.touched=true;return S.mode==='play'?playMove(a,b):lessonMove(a,b)};
+function undo(){S.tok++;clearTimeout(timer);S.done=S.pause=false;S.g.undo();if(S.g.turn()!==S.side)S.g.undo();S.free=!!S.custom;turn()}
+const tryMove=(a,b)=>{S.touched=true;return S.mode==='pun'?punMove(a,b):S.mode==='play'?playMove(a,b):lessonMove(a,b)};
 
 // ---------- Vẽ bàn cờ ----------
 const B=$('board'), els=new Map(); let drag=null;
@@ -219,12 +261,13 @@ B.addEventListener('keydown',e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],Arro
 const btn=(a,t,go,dis)=>`<button data-a="${a}"${go?' class="go"':''}${dis?' disabled':''}>${t}</button>`;
 function draw(){
   board(); const l=S.line,c=l.course;
-  $('cname').textContent=`${c.name}, bạn cầm ${NAMES[S.side]}`; $('lname').textContent=S.mode==='play'?(S.custom?'Thế cờ từ ván của bạn':'Đấu tập với máy'):l.name;
+  $('cname').textContent=`${c.name}, bạn cầm ${NAMES[S.side]}`; $('lname').textContent=S.mode==='pun'?'Phạt lỗi đối thủ':S.mode==='play'?(S.custom?'Chơi tiếp từ thế cờ này':'Đấu tập với máy'):l.name;
   $('modes').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
   $('say').innerHTML=S.msg;
   $('acts').innerHTML= S.pause?btn('undo','Đi lại',1)+btn('keep','Cứ chơi tiếp')
+   :S.mode==='pun'?(!S.pz?btn('next','Học bài tiếp theo',1):S.done?btn('pun','Câu tiếp theo',1)+btn('from','Chơi tiếp với máy')+btn('redo','Làm lại'):btn('tip','Gợi ý')+btn('pun','Câu khác'))
    :S.mode==='play'?btn('undo','Đi lại',0,S.g.history().length<2)+btn('again','Ván mới',S.done)+`<select id="lvl" aria-label="Sức cờ của máy"><option value="easy">Máy dễ</option><option value="mid">Máy vừa</option><option value="hard">Máy khó</option></select>`
-   :S.done?(S.mode==='learn'?btn('test','Tự đi lại',1)+btn('again','Học lại'):S.errs?btn('again','Đi lại lần nữa',1)+btn('learn','Xem lại bài'):btn('next','Bài tiếp theo',1)+btn('go','Chơi tiếp với máy')+btn('again','Đi lại'))
+   :S.done?(S.mode==='learn'?btn('test','Tự đi lại',1)+btn('again','Học lại'):S.errs?btn('again','Đi lại lần nữa',1)+btn('learn','Xem lại bài'):(pzTodo().some(z=>z.need===l.id)?btn('punl','Luyện phạt lỗi',1)+btn('next','Bài tiếp theo'):btn('next','Bài tiếp theo',1))+btn('go','Chơi tiếp với máy')+btn('again','Đi lại'))
    :S.mode==='learn'?btn('back','Lùi',0,S.ply<2)+btn('test','Bỏ qua, kiểm tra luôn'):btn('hint','Gợi ý')+btn('again','Từ đầu');
   if($('lvl'))$('lvl').value=level;
   const show=S.mode==='learn'?l.moves.map(m=>m.san):S.g.history(),n=S.g.history().length;
@@ -237,7 +280,9 @@ $('modes').onclick=e=>{const m=e.target.dataset?.m;if(m){S.touched=true;S.pause=
 $('acts').addEventListener('change',e=>{if(e.target.id==='lvl')level=e.target.value});
 const top_=()=>scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
 const open_=(id,m)=>{S.touched=true;S.pause=S.custom=false;load(id,m);top_()};
-const A={undo,keep(){S.pause=false;S.free=true;turn()},again(){S.pause=S.custom=false;start(S.mode)},test(){start('test')},learn(){start('learn')},hint,
+const A={undo,pun(){start('pun')},punl(){const z=pzTodo().find(z=>z.need===S.line.id);reset();S.mode='pun';pun(z)},redo(){const z=S.pz;reset();pun(z)},
+  tip(){if(!mine())return;if(!S.errs)S.errs++;S.msg=`<p>Đối phương đi <b class="mv">${S.pz.bad}</b></p><p>${HINT[S.pz.kind]}</p>`;draw()},
+  from(){reset();S.mode='play';S.free=S.custom=true;turn()},keep(){S.pause=false;S.free=true;turn()},again(){S.pause=S.custom=false;start(S.mode)},test(){start('test')},learn(){start('learn')},hint,
   next(){open_(next()||PATH[0])},go(){reset();S.mode='play';S.free=true;turn()},back(){const me=S.line.moves.slice(0,S.ply).findLastIndex(m=>m.color===S.side);jump(Math.max(0,me))}};
 $('acts').onclick=e=>{const a=e.target.dataset?.a;if(a){S.touched=true;A[a]()}};
 $('next').onclick=()=>A.next();
@@ -245,7 +290,8 @@ $('next').onclick=()=>A.next();
 // ---------- Lộ trình ----------
 function lists(){
   const d=dues().length,n=Math.max(0,Math.min(2-(prog.news[day()]||0),PATH.filter(i=>!P(i)).length));
-  $('today').textContent=d||n?'Hôm nay: '+[d&&d+' bài ôn',n&&n+' bài mới'].filter(Boolean).join(', '):'Hôm nay đã đủ. Học thêm cũng được.';
+  const f=Math.min(5,pzTodo().length);
+  $('today').textContent=d||n||f?'Hôm nay: '+[d&&d+' bài ôn',n&&n+' bài mới',f&&f+' câu phạt lỗi'].filter(Boolean).join(', '):'Hôm nay đã đủ. Học thêm cũng được.';
   $('courses').innerHTML=COURSES.map(c=>`<div class="course"><div><div><h3>${c.name}${c.opt?' (tùy chọn)':''}</h3><p>${c.about}</p></div><button data-play="${c.id}">Đấu tập khai cuộc này</button></div><div class="lines">${c.lines.map(l=>{const p=P(l.id),b=p?Math.min(5,p.b):0;
     return `<button data-l="${l.id}"${S.line===l?' aria-current="true"':''}><span>${l.name}</span><span class="st"><span class="bar">${[1,2,3,4,5].map(i=>`<i${i<=b?' class="on"':''}></i>`).join('')}</span>${!p?'Chưa học':due(l.id)?'Cần ôn':b===5?'Thành thạo':'Đã thuộc'}</span></button>`}).join('')}</div></div>`).join('');
 }
@@ -270,7 +316,7 @@ $('scan').onclick=async()=>{
     const known={};ks.forEach(c=>{const b=c.book[key(fens[i])];for(const m in b)(known[m]??=[]).push(...b[m])});
     if(!ks.length||known[H[i]])continue;
     const me=(i%2?'b':'w')===side; found=true;
-    if(me){const id=Object.values(known)[0][0];out=`<div class="stack2"><h3>Rời khai cuộc ở ${no(i)}</h3><p>Bạn đi <strong>${H[i]}</strong>. Trong bài học là <strong>${Object.keys(known).join(' hoặc ')}</strong>.</p><div class="row"><button data-open="${id}">Học bài "${LINES[id].name}"</button></div></div>`}
+    if(me){const ids=Object.values(known).flat(),mine_=ids.find(P),id=mine_||ids[0];out=!mine_?`<div class="stack2"><h3>Tới ${no(i)} là phần bạn chưa học</h3><p>Bạn đi <strong>${H[i]}</strong>. Không sao, sau này bạn sẽ học <strong>${Object.keys(known).join(' hoặc ')}</strong> ở đây.</p><div class="row"><button data-open="${id}">Xem trước bài "${LINES[id].name}"</button></div></div>`:`<div class="stack2"><h3>Rời khai cuộc ở ${no(i)}</h3><p>Bạn đi <strong>${H[i]}</strong>. Trong bài học là <strong>${Object.keys(known).join(' hoặc ')}</strong>.</p><div class="row"><button data-open="${id}">Học bài "${LINES[id].name}"</button></div></div>`}
     else out=`<div class="stack2"><h3>Bạn đúng bài tới hết phần đã có</h3><p>Đối thủ đi khác sách trước, ở ${no(i)}: <strong>${H[i]}</strong>. Từ đây hãy giữ nguyên tắc: ra quân, nhập thành, không để quân bị bắt.</p></div>`;
     break}
   if(!found)out='<div class="stack2"><h3>Bạn theo đúng khai cuộc</h3><p>Không có nước nào lệch với các bài trong sổ.</p></div>';
@@ -297,10 +343,11 @@ $('exp').onclick=async()=>{
 };
 $('imp').onclick=()=>{
   try{
-    const o=JSON.parse($('code').value),L={};
-    for(const i in o.lines){const p=o.lines[i];if(LINES[i]&&Number.isFinite(p.t)&&p.b>=1&&p.b<=6&&/^\d{4}-\d\d-\d\d$/.test(p.due))L[i]={b:Math.floor(p.b),t:p.t,due:p.due}}
+    const o=JSON.parse($('code').value),L={},Q={},good=p=>p&&Number.isFinite(p.t)&&p.b>=1&&p.b<=6&&/^\d{4}-\d\d-\d\d$/.test(p.due);
+    for(const i in o.pz||{}){const p=o.pz[i];if(PZ[i]&&good(p))Q[i]={b:Math.floor(p.b),t:p.t,due:p.due}}
+    for(const i in o.lines){const p=o.lines[i];if(LINES[i]&&good(p))L[i]={b:Math.floor(p.b),t:p.t,due:p.due}}
     const n=Object.keys(L).length; if(!n)throw 0;
-    merge({lines:L});save();lists();$('code').value='';$('bmsg').textContent=`Đã khôi phục ${n} bài.`;
+    merge({lines:L,pz:Q});save();lists();$('code').value='';$('bmsg').textContent=`Đã khôi phục ${n} bài.`;
   }catch{$('bmsg').textContent='Mã không đúng. Hãy chép lại toàn bộ mã.'}
 };
 if(!window.claude){
