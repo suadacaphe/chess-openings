@@ -112,5 +112,18 @@ const PUZZLES = [
 ['h-30','bd-bdg',4,'f3','e5 dxe5 Qxd1+','Trắng chưa ra quân nào mà đã đẩy hai tốt. Mở trung tâm được không?','Trắng thí tốt sai thứ tự. e5 phá trung tâm ngay, và nếu dxe5 thì đổi Hậu làm Vua Trắng kẹt ở giữa.'],
 ['h-31','bd-london',6,'dxc5','e6 b4 a5','Có cần lấy lại tốt ngay không? Tượng nào đang chờ ăn ở c5?','Không cần vội. e6 mở đường cho Tượng f8 lấy lại tốt. Nếu Trắng cố giữ bằng b4 thì a5 phá chuỗi tốt.'],
 ['h-32','bd-london',12,'Ne5','','Mã e5 trông đáng sợ, nhưng nó có dọa gì cụ thể không?','Trắng cắm Mã vào e5, đúng kế hoạch London. Không có gì để phạt: nhập thành, Qc7 hoặc đổi bớt quân đều ổn.'],
+['h-33','lo-main',9,'Ne4','Nxe4 dxe4 d5','Đổi Mã xong, tốt nào của bạn có thể tiến lên đuổi quân?','Đen nhảy Mã sớm khi chưa có đủ quân đỡ. Sau khi đổi, d5 đuổi Mã c6 và bạn giành trung tâm.'],
+['h-34','lo-main',15,'Bxg3 hxg3 b6','Ne5 Nxe5 dxe5 Nd7 Bxh7+','Cột h đã mở và Tượng d3 nhắm h7. Quân nào của Đen đang canh h7?','Đây là đòn chính của London. Mã f6 là quân canh h7. Đổi Mã ở e5 rồi tốt e5 đuổi nó đi. Khi đó Bxh7+ được Xe h1 đỡ nên Vua không ăn lại được, và Hậu sắp sang h5.'],
+['h-35','lo-main',15,'c4','Bc2','Tượng của bạn nên lui về đâu để vẫn nhắm h7?','c4 không thắng được gì mà còn hết ép d4 của bạn. Lui Tượng về c2 để giữ đường chéo tới h7, sau đó chuẩn bị e4.'],
+['h-36','lo-main',11,'Nh5','Bg5','Đen muốn đổi Mã lấy Tượng tốt của bạn. Lui đi đâu mà vẫn được thêm nhịp?','Tượng tránh bị đổi và đánh luôn Hậu. Mã h5 đứng ở biên, thường phải quay về f6.'],
+['h-37','lo-qb6',5,'cxd4 exd4 Qb6','Nc3','Đừng chỉ lo đỡ b2. Nếu Hậu Đen ăn b2 thì ô c7 có ai canh?','Tốt b2 là tốt có độc. Nếu Qxb2, Mã nhảy d5 hoặc b5, cùng Tượng f4 dọa Nc7+ đánh Vua và Xe. Ở đây bạn chưa đẩy c3 nên Mã mới dùng được ô này.'],
+['h-38','lo-e6',7,'Nh5','Bg5','Đen muốn đổi Mã lấy Tượng của bạn. Có mấy cách tránh?','Bg5 đánh Hậu nên được thêm nhịp. Be5 hoặc Bg3 cũng chơi được, chỉ đừng để mất Tượng này không công.'],
+['h-39','lo-kid',11,'Nh5','Bh2','Nhớ lại vì sao bạn vừa đi h3.','h3 chính là để dành ô h2 cho Tượng. Đen đuổi hụt, còn Mã đứng ở biên.'],
+['h-40','lo-kid',11,'Nbd7 O-O e5','dxe5 dxe5 Nxe5 Nxe5 Bxe5','Đếm số quân đánh và số quân đỡ ở ô e5.','Đen đẩy e5 khi chưa đỡ đủ. Bạn có Mã và Tượng cùng đánh e5, Đen chỉ có một Mã đỡ vì Tượng g7 bị Mã f6 che. Bạn lời một tốt.'],
+['h-41','lo-kid',5,'Nh5','Be5','Có nước nào vừa cứu Tượng vừa đánh một quân Đen không?','Tượng tránh Mã và đánh luôn Xe h8. Đen phải đi f6 làm yếu cánh Vua, rồi bạn lui g3.'],
+['h-42','bd-london',8,'Bg5','Ne4','Tượng g5 có ai đỡ không? Mã của bạn có cần đứng yên không?','Trắng đi Tượng hai lần. Mã nhảy e4 đánh Tượng g5 và chiếm ô mạnh ở trung tâm.'],
+['h-43','bd-london',14,'h4','Bxg3 fxg3 Qc7','Tượng g3 đang được đỡ bằng gì? Ăn xong thì tốt nào thành yếu?','Tốt h đã lên h4 nên không còn ăn lại ở g3 được, Trắng phải dùng tốt f. Tốt g3 và e3 thành yếu, Hậu c7 đánh ngay vào g3.'],
+['h-44','bd-london',16,'Bxd6 Qxd6 Bb5 Bd7 O-O','Nxd4 exd4 Bxb5','Hai Tượng đang nhìn nhau qua Mã c6 của bạn. Mã nhảy đi thì sao?','Đòn mở đường: Mã ăn d4 và mở đường cho Tượng d7 ăn b5. Trắng không cứu được cả hai, bạn lời một tốt.'],
+['h-45','bd-english',10,'e4','Ndb4','Trắng đẩy e4 nên ô nào ở cánh Trắng không còn tốt canh?','e4 đuổi Mã nhưng để thủng ô d3. Mã nhảy b4 nhắm d3, dọa chiếu ở đó. Trắng rất khó chịu.'],
 ].map(([id,need,n,bad,ans,kind,why])=>({id,need,n,pre:bad.split(' '),bad:bad.split(' ').at(-1),seq:ans?ans.split(' '):[],hint:HINT[kind]||kind,why,easy:EASY.has(id)}));
 if (typeof module !== 'undefined') module.exports = PUZZLES;

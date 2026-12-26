@@ -56,7 +56,8 @@ const next=()=>dues().find(i=>i!==S.line?.id)||dues()[0]||PATH.find(i=>!P(i)&&i!
 // Câu "Phạt lỗi": chỉ mở khi đã thuộc bài liên quan. Ưu tiên câu đến hạn, rồi câu mới, rồi câu lâu chưa gặp.
 let withEasy=false;try{withEasy=localStorage.getItem('openings-easy')==='1'}catch{}
 const ORDER=[...PUZZLES].sort((a,b)=>b.id.startsWith('h-')-a.id.startsWith('h-'));  // câu nhiều nước trước
-const opened=()=>ORDER.filter(z=>P(z.need)&&(withEasy||!z.easy));
+// Chỉ lấy câu của khai cuộc đang học; trong đó ưu tiên đúng bài đang mở
+const opened=()=>{const l=S.line;return ORDER.filter(z=>P(z.need)&&(withEasy||!z.easy)&&LINES[z.need].course===l.course).sort((a,b)=>(b.need===l.id)-(a.need===l.id))};
 const pzTodo=()=>[...opened().filter(z=>prog.pz[z.id]?.due<=day()),...opened().filter(z=>!prog.pz[z.id])];
 const pzNext=()=>{const not=z=>z!==S.pz,old=opened().sort((a,b)=>(prog.pz[a.id]?.t||0)-(prog.pz[b.id]?.t||0));return pzTodo().find(not)||old.find(not)||old[0]};
 function pzRecord(z,clean){
@@ -150,7 +151,7 @@ function hint(){
 // Phạt lỗi: đối phương đi một nước lạ trong thế cờ đã học
 function pun(z=pzNext()){
   S.pz=z;S.st=0;S.errs=S.tries=0;S.g=new Chess();
-  if(!z){S.done=true;S.msg='<b class="mv">Chưa mở</b><p>Thuộc bài tiếp theo rồi quay lại đây. Mỗi bài bạn thuộc sẽ mở thêm vài câu, với những thế cờ bạn đã quen.</p>';draw();return}
+  if(!z){S.done=true;S.msg=`<b class="mv">Chưa có câu nào</b><p>${none()?`Bạn chưa thuộc bài nào của ${S.line.course.name}. Thuộc một bài là mở được câu phạt lỗi của khai cuộc này.`:'Những bài bạn đã thuộc ở khai cuộc này chỉ có câu dễ. Chọn "Thêm câu dễ", hoặc học thêm một bài nữa.'}</p>`;draw();return}
   const l=LINES[z.need];S.line=l;S.side=l.course.side;l.moves.slice(0,z.n).forEach(m=>S.g.move(m.san));
   S.busy=true;S.msg=`<p class="them">Từ bài đã học: ${l.name}</p><p>Đối phương sắp đi một nước lạ...</p>`;draw();
   let i=0; const go=()=>{S.g.move(z.pre[i++]);if(i<z.pre.length){draw();later(go,900);return}
@@ -273,7 +274,7 @@ function draw(){
   $('modes').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
   $('say').innerHTML=S.msg;
   $('acts').innerHTML= S.pause?btn('undo','Đi lại',1)+btn('keep','Cứ chơi tiếp')
-   :S.mode==='pun'?(!S.pz?btn('next','Học bài tiếp theo',1):S.done?btn('pun','Câu tiếp theo',1)+btn('from','Chơi tiếp với máy')+btn('redo','Làm lại'):btn('tip','Gợi ý')+btn('pun','Câu khác'))+`<select id="pzl" aria-label="Độ khó"><option value="">Vừa sức</option><option value="1">Thêm câu dễ</option></select>`
+   :S.mode==='pun'?(!S.pz?btn('learn','Học bài này',1):S.done?btn('pun','Câu tiếp theo',1)+btn('from','Chơi tiếp với máy')+btn('redo','Làm lại'):btn('tip','Gợi ý')+btn('pun','Câu khác'))+`<select id="pzl" aria-label="Độ khó"><option value="">Vừa sức</option><option value="1">Thêm câu dễ</option></select>`
    :S.mode==='play'?btn('undo','Đi lại',0,S.g.history().length<2)+btn('again','Ván mới',S.done)+`<select id="lvl" aria-label="Sức cờ của máy"><option value="easy">Máy dễ</option><option value="mid">Máy vừa</option><option value="hard">Máy khó</option></select>`
    :S.done?(S.mode==='learn'?btn('test','Tự đi lại',1)+btn('again','Học lại'):S.errs?btn('again','Đi lại lần nữa',1)+btn('learn','Xem lại bài'):(pzTodo().some(z=>z.need===l.id)?btn('punl','Luyện phạt lỗi',1)+btn('next','Bài tiếp theo'):btn('next','Bài tiếp theo',1))+btn('go','Chơi tiếp với máy')+btn('again','Đi lại'))
    :S.mode==='learn'?btn('back','Lùi',0,S.ply<2)+btn('test','Bỏ qua, kiểm tra luôn'):btn('hint','Gợi ý')+btn('again','Từ đầu');
@@ -298,7 +299,7 @@ $('next').onclick=()=>A.next();
 // ---------- Lộ trình ----------
 function lists(){
   const d=dues().length,n=Math.max(0,Math.min(2-(prog.news[day()]||0),PATH.filter(i=>!P(i)).length));
-  const f=Math.min(5,pzTodo().length);
+  const f=S.line?Math.min(5,pzTodo().length):0;
   $('today').textContent=d||n||f?'Hôm nay: '+[d&&d+' bài ôn',n&&n+' bài mới',f&&f+' câu phạt lỗi'].filter(Boolean).join(', '):'Hôm nay đã đủ. Học thêm cũng được.';
   $('courses').innerHTML=COURSES.map(c=>`<div class="course"><div><div><h3>${c.name}${c.opt?' (tùy chọn)':''}</h3><p>${c.about}</p></div><button data-play="${c.id}">Đấu tập khai cuộc này</button></div><div class="lines">${c.lines.map(l=>{const p=P(l.id),b=p?Math.min(5,p.b):0;
     return `<button data-l="${l.id}"${S.line===l?' aria-current="true"':''}><span>${l.name}</span><span class="st"><span class="bar">${[1,2,3,4,5].map(i=>`<i${i<=b?' class="on"':''}></i>`).join('')}</span>${!p?'Chưa học':due(l.id)?'Cần ôn':b===5?'Thành thạo':'Đã thuộc'}</span></button>`}).join('')}</div></div>`).join('');
