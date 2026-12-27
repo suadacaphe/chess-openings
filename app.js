@@ -1,6 +1,7 @@
 {
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const key=fen=>fen.split(' ').slice(0,3).join(' ');           // bỏ ô bắt tốt qua đường và số nước
+const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.500l-5.700 3 1.100-6.300L2.800 9.700l6.400-.9z"/></svg>';
 const NAMES={w:'Trắng',b:'Đen'}, STEPS=[0,1,3,7,14,30,60];
 const day=(n=0)=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 
@@ -23,10 +24,11 @@ const first=['it-main','it-two','be-qh5','be-italian','bd-london','wo-scandi','i
 const PATH=[...first,...COURSES.filter(c=>!c.opt).flatMap(c=>c.lines.map(l=>l.id)).filter(i=>!first.includes(i))];
 
 // ---------- Tiến độ: localStorage + kho riêng theo tài khoản ----------
-let prog={lines:{},news:{},pz:{}};
+let prog={lines:{},news:{},pz:{},star:{}};
 const PZ={}; for(const z of PUZZLES)PZ[z.id]=z;
 const merge=o=>{if(!o||!o.lines)return;for(const i in o.lines)if(LINES[i]&&!(prog.lines[i]?.t>=o.lines[i].t))prog.lines[i]=o.lines[i];
   for(const i in o.pz||{})if(PZ[i]&&!(prog.pz[i]?.t>=o.pz[i].t))prog.pz[i]=o.pz[i];
+  for(const i in o.star||{})if((LINES[i]||PZ[i])&&!(prog.star[i]?.t>=o.star[i].t))prog.star[i]=o.star[i];
   for(const d in o.news||{})prog.news[d]=Math.max(prog.news[d]||0,o.news[d])};
 try{merge(JSON.parse(localStorage.getItem('openings-v1')))}catch{}
 let ref=null,ready=false,writing=false,again=false;
@@ -50,24 +52,31 @@ const save=()=>{try{localStorage.setItem('openings-v1',JSON.stringify(prog))}cat
     lists(); if(!S.touched)load(next()||PATH[0]);
   },()=>{});
 }catch{}})();
+// Dấu sao "hay gặp": id của bài hoặc của câu phạt lỗi. Mục có sao được ôn trước, cách nhau tối đa 7 ngày.
+const starred=id=>!!prog.star[id]?.on, gap=(id,b)=>starred(id)?Math.min(7,STEPS[b]):STEPS[b];
+function toggleStar(id){
+  prog.star[id]={on:!starred(id),t:Date.now()};
+  const p=prog.lines[id]||prog.pz[id];if(starred(id)&&p&&p.due>day(7)){p.due=day(7);p.t=Date.now()}
+  save();lists();draw();
+}
 const P=id=>prog.lines[id], due=id=>P(id)&&P(id).due<=day();
-const dues=()=>Object.keys(LINES).filter(due).sort((a,b)=>P(a).due<P(b).due?-1:1);
+const dues=()=>Object.keys(LINES).filter(due).sort((a,b)=>starred(b)-starred(a)||(P(a).due<P(b).due?-1:1));
 const next=()=>dues().find(i=>i!==S.line?.id)||dues()[0]||PATH.find(i=>!P(i)&&i!==S.line?.id)||PATH.find(i=>!P(i));
 // Câu "Phạt lỗi": chỉ mở khi đã thuộc bài liên quan. Ưu tiên câu đến hạn, rồi câu mới, rồi câu lâu chưa gặp.
 let withEasy=false;try{withEasy=localStorage.getItem('openings-easy')==='1'}catch{}
 const ORDER=[...PUZZLES].sort((a,b)=>b.id.startsWith('h-')-a.id.startsWith('h-'));  // câu nhiều nước trước
 // Chỉ lấy câu của khai cuộc đang học; trong đó ưu tiên đúng bài đang mở
-const opened=()=>{const l=S.line;return ORDER.filter(z=>P(z.need)&&(withEasy||!z.easy)&&LINES[z.need].course===l.course).sort((a,b)=>(b.need===l.id)-(a.need===l.id))};
+const opened=()=>{const l=S.line;return ORDER.filter(z=>P(z.need)&&(withEasy||!z.easy)&&LINES[z.need].course===l.course).sort((a,b)=>starred(b.id)-starred(a.id)||(b.need===l.id)-(a.need===l.id))};
 const pzTodo=()=>[...opened().filter(z=>prog.pz[z.id]?.due<=day()),...opened().filter(z=>!prog.pz[z.id])];
 const pzNext=()=>{const not=z=>z!==S.pz,old=opened().sort((a,b)=>(prog.pz[a.id]?.t||0)-(prog.pz[b.id]?.t||0));return pzTodo().find(not)||old.find(not)||old[0]};
 function pzRecord(z,clean){
   const o=prog.pz[z.id],n={...(o||{b:0}),t:Date.now()};
-  if(clean){if(!o||o.due<=day()){n.b=Math.min(6,n.b+1);n.due=day(STEPS[n.b])}}else{n.b=Math.max(1,n.b-2);n.due=day(1)}
+  if(clean){if(!o||o.due<=day()){n.b=Math.min(6,n.b+1);n.due=day(gap(z.id,n.b))}}else{n.b=Math.max(1,n.b-2);n.due=day(1)}
   prog.pz[z.id]=n;save();lists();
 }
 function record(l,clean){
   const o=P(l.id),n={...(o||{b:0}),t:Date.now()};
-  if(clean){ if(!o){prog.news[day()]=(prog.news[day()]||0)+1} if(!o||due(l.id)){n.b=Math.min(6,n.b+1);n.due=day(STEPS[n.b])} }
+  if(clean){ if(!o){prog.news[day()]=(prog.news[day()]||0)+1} if(!o||due(l.id)){n.b=Math.min(6,n.b+1);n.due=day(gap(l.id,n.b))} }
   else if(o){n.b=Math.max(1,n.b-2);n.due=day(1)} else return;
   prog.lines[l.id]=n; save(); lists();
 }
@@ -271,13 +280,14 @@ const btn=(a,t,go,dis)=>`<button data-a="${a}"${go?' class="go"':''}${dis?' disa
 function draw(){
   board(); const l=S.line,c=l.course;
   $('cname').textContent=`${c.name}, bạn cầm ${NAMES[S.side]}`; $('lname').textContent=S.mode==='pun'?'Phạt lỗi đối thủ':S.mode==='play'?(S.custom?'Chơi tiếp từ thế cờ này':'Đấu tập với máy'):l.name;
+  const sid=S.mode==='pun'?S.pz?.id:S.mode==='play'?null:l.id;$('star').hidden=!sid;if(sid){$('star').dataset.star=sid;$('star').setAttribute('aria-pressed',starred(sid));$('star').setAttribute('aria-label','Đánh dấu hay gặp')}
   $('modes').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
   $('say').innerHTML=S.msg;
-  $('acts').innerHTML= S.pause?btn('undo','Đi lại',1)+btn('keep','Cứ chơi tiếp')
+  $('acts').innerHTML=(S.drill&&S.done&&S.mode!=='learn'?btn('drill',dq.length?`Mục có sao tiếp theo (còn ${dq.length})`:'Hết lượt, luyện lại',1):'')+(S.pause?btn('undo','Đi lại',1)+btn('keep','Cứ chơi tiếp')
    :S.mode==='pun'?(!S.pz?btn('learn','Học bài này',1):S.done?btn('pun','Câu tiếp theo',1)+btn('from','Chơi tiếp với máy')+btn('redo','Làm lại'):btn('tip','Gợi ý')+btn('pun','Câu khác'))+`<select id="pzl" aria-label="Độ khó"><option value="">Vừa sức</option><option value="1">Thêm câu dễ</option></select>`
    :S.mode==='play'?btn('undo','Đi lại',0,S.g.history().length<2)+btn('again','Ván mới',S.done)+`<select id="lvl" aria-label="Sức cờ của máy"><option value="easy">Máy dễ</option><option value="mid">Máy vừa</option><option value="hard">Máy khó</option></select>`
    :S.done?(S.mode==='learn'?btn('test','Tự đi lại',1)+btn('again','Học lại'):S.errs?btn('again','Đi lại lần nữa',1)+btn('learn','Xem lại bài'):(pzTodo().some(z=>z.need===l.id)?btn('punl','Luyện phạt lỗi',1)+btn('next','Bài tiếp theo'):btn('next','Bài tiếp theo',1))+btn('go','Chơi tiếp với máy')+btn('again','Đi lại'))
-   :S.mode==='learn'?btn('back','Lùi',0,S.ply<2)+btn('test','Bỏ qua, kiểm tra luôn'):btn('hint','Gợi ý')+btn('again','Từ đầu');
+   :S.mode==='learn'?btn('back','Lùi',0,S.ply<2)+btn('test','Bỏ qua, kiểm tra luôn'):btn('hint','Gợi ý')+btn('again','Từ đầu'));
   if($('lvl'))$('lvl').value=level; if($('pzl'))$('pzl').value=withEasy?'1':'';
   const show=S.mode==='learn'?l.moves.map(m=>m.san):S.g.history(),n=S.g.history().length;
   $('moves').innerHTML=show.map((m,i)=>(i%2?'':`<span>${i/2+1}.</span>`)+`<button data-i="${i}"${S.mode==='learn'?'':' disabled style="opacity:1"'}${i===n-1?' aria-current="true"':''}>${m}</button>`).join('');
@@ -285,26 +295,49 @@ function draw(){
 }
 function jump(n){S.touched=true;reset();S.g=new Chess();S.line.moves.slice(0,n).forEach(m=>S.g.move(m.san));S.ply=n;step()}
 $('moves').onclick=e=>{const i=e.target.dataset?.i;if(i!=null&&S.mode==='learn')jump(+i+1)};
-$('modes').onclick=e=>{const m=e.target.dataset?.m;if(m){S.touched=true;S.pause=S.custom=false;start(m)}};
+$('modes').onclick=e=>{const m=e.target.dataset?.m;if(m){S.touched=true;S.drill=S.drill&&(m==='learn'||m==='test');S.pause=S.custom=false;start(m)}};
 $('acts').addEventListener('change',e=>{if(e.target.id==='lvl')level=e.target.value;if(e.target.id==='pzl'){withEasy=!!e.target.value;try{localStorage.setItem('openings-easy',withEasy?'1':'')}catch{}start('pun')}});
 const top_=()=>scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
-const open_=(id,m)=>{S.touched=true;S.pause=S.custom=false;load(id,m);top_()};
-const A={undo,pun(){start('pun')},punl(){const z=pzTodo().find(z=>z.need===S.line.id);reset();S.mode='pun';pun(z)},redo(){const z=S.pz;reset();pun(z)},
+// Luyện liền các mục có sao: mục lâu chưa luyện nhất ra trước
+let dq=[]; const allStars=()=>Object.keys(prog.star).filter(i=>starred(i)&&(LINES[i]||PZ[i]));
+function drill(){
+  if(!dq.length)dq=allStars().sort((a,b)=>((prog.lines[a]||prog.pz[a])?.t||0)-((prog.lines[b]||prog.pz[b])?.t||0));
+  let id=dq.shift();while(id&&!starred(id))id=dq.shift();if(!id){S.drill=false;draw();return}
+  openStar(id);S.drill=true;draw();
+}
+function openStar(id){
+  if(LINES[id])open_(id);
+  else{S.touched=true;S.drill=S.pause=S.custom=false;reset();S.line=LINES[PZ[id].need];S.mode='pun';pun(PZ[id]);lists();top_()}
+}
+const open_=(id,m)=>{S.touched=true;S.drill=false;S.pause=S.custom=false;load(id,m);top_()};
+const A={undo,drill,pun(){start('pun')},punl(){const z=pzTodo().find(z=>z.need===S.line.id);reset();S.mode='pun';pun(z)},redo(){const z=S.pz;reset();pun(z)},
   tip(){if(!mine())return;if(!S.errs)S.errs++;S.msg=`<p>Đối phương đi <b class="mv">${S.g.history().at(-1)}</b></p><p>${S.pz.hint}</p>`;draw()},
   from(){reset();S.mode='play';S.free=S.custom=true;turn()},keep(){S.pause=false;S.free=true;turn()},again(){S.pause=S.custom=false;start(S.mode)},test(){start('test')},learn(){start('learn')},hint,
   next(){open_(next()||PATH[0])},go(){reset();S.mode='play';S.free=true;turn()},back(){const me=S.line.moves.slice(0,S.ply).findLastIndex(m=>m.color===S.side);jump(Math.max(0,me))}};
 $('acts').onclick=e=>{const a=e.target.dataset?.a;if(a){S.touched=true;A[a]()}};
 $('next').onclick=()=>A.next();
+$('star').innerHTML=STAR;$('star').onclick=()=>toggleStar($('star').dataset.star);
 
 // ---------- Lộ trình ----------
+const starBtn=(id,name)=>`<button class="star" data-star="${id}" aria-pressed="${starred(id)}" aria-label="Đánh dấu hay gặp: ${name}">${STAR}</button>`;
+const status=(id,p)=>{const b=p?Math.min(5,p.b):0;return `<span class="st"><span class="bar">${[1,2,3,4,5].map(i=>`<i${i<=b?' class="on"':''}></i>`).join('')}</span>${!p?(LINES[id]?'Chưa học':'Chưa làm'):p.due<=day()?'Cần ôn':b===5?'Thành thạo':LINES[id]?'Đã thuộc':'Đã làm'}</span>`};
+function starList(){
+  const ids=allStars(),row=(id,name,sub,p)=>`<div class="li">${starBtn(id,name)}<button data-go="${id}"><span>${name}<small>${sub}</small></span>${status(id,p)}</button></div>`;
+  $('stars').innerHTML=ids.length?`<button class="go" data-drill="1">Luyện ${ids.length} mục có sao</button><div class="lines">`
+    +ids.filter(i=>LINES[i]).map(i=>row(i,LINES[i].name,LINES[i].course.name,P(i))).join('')
+    +ids.filter(i=>PZ[i]).map(i=>row(i,`Phạt lỗi: ${NAMES[LINES[PZ[i].need].course.side==='w'?'b':'w']} đi ${PZ[i].bad}`,`${LINES[PZ[i].need].course.name}, ${LINES[PZ[i].need].name}`,prog.pz[i])).join('')+'</div>'
+    :'<p class="sub">Chưa có mục nào. Ngôi sao nằm cạnh tên bài, ở ngay dưới bàn cờ và trong lộ trình bên dưới.</p>';
+}
+$('stars').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.star)toggleStar(b.dataset.star);else if(b.dataset.drill){dq=[];drill()}else openStar(b.dataset.go)};
 function lists(){
+  const keep=document.activeElement?.closest?.('#courses')&&document.activeElement.dataset.star; starList();
   const d=dues().length,n=Math.max(0,Math.min(2-(prog.news[day()]||0),PATH.filter(i=>!P(i)).length));
   const f=S.line?Math.min(5,pzTodo().length):0;
   $('today').textContent=d||n||f?'Hôm nay: '+[d&&d+' bài ôn',n&&n+' bài mới',f&&f+' câu phạt lỗi'].filter(Boolean).join(', '):'Hôm nay đã đủ. Học thêm cũng được.';
-  $('courses').innerHTML=COURSES.map(c=>`<div class="course"><div><div><h3>${c.name}${c.opt?' (tùy chọn)':''}</h3><p>${c.about}</p></div><button data-play="${c.id}">Đấu tập khai cuộc này</button></div><div class="lines">${c.lines.map(l=>{const p=P(l.id),b=p?Math.min(5,p.b):0;
-    return `<button data-l="${l.id}"${S.line===l?' aria-current="true"':''}><span>${l.name}</span><span class="st"><span class="bar">${[1,2,3,4,5].map(i=>`<i${i<=b?' class="on"':''}></i>`).join('')}</span>${!p?'Chưa học':due(l.id)?'Cần ôn':b===5?'Thành thạo':'Đã thuộc'}</span></button>`}).join('')}</div></div>`).join('');
+  $('courses').innerHTML=COURSES.map(c=>`<div class="course"><div><div><h3>${c.name}${c.opt?' (tùy chọn)':''}</h3><p>${c.about}</p></div><button data-play="${c.id}">Đấu tập khai cuộc này</button></div><div class="lines">${c.lines.map(l=>`<div class="li">${starBtn(l.id,l.name)}<button data-l="${l.id}"${S.line===l?' aria-current="true"':''}><span>${l.name}</span>${status(l.id,P(l.id))}</button></div>`).join('')}</div></div>`).join('');
+  if(keep)document.querySelector(`#courses [data-star="${keep}"]`)?.focus();
 }
-$('courses').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.l)open_(b.dataset.l);else open_(COURSES.find(c=>c.id===b.dataset.play).lines[0].id,'play')};
+$('courses').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.star)toggleStar(b.dataset.star);else if(b.dataset.l)open_(b.dataset.l);else open_(COURSES.find(c=>c.id===b.dataset.play).lines[0].id,'play')};
 
 // ---------- Soi ván ----------
 function parse(t){
@@ -345,7 +378,7 @@ $('rep').addEventListener('click',e=>{if(e.target.dataset?.open)open_(e.target.d
 
 // ---------- Sao lưu và cài đặt ----------
 $('exp').onclick=async()=>{
-  if(!Object.keys(prog.lines).length){$('bmsg').textContent='Chưa có bài nào thuộc để sao lưu.';return}
+  if(!Object.keys(prog.lines).length&&!allStars().length){$('bmsg').textContent='Chưa có bài nào thuộc để sao lưu.';return}
   $('code').value=JSON.stringify(prog);$('code').select();
   try{await navigator.clipboard.writeText($('code').value);$('bmsg').textContent='Đã chép mã. Dán vào app ở máy mới.'}
   catch{$('bmsg').textContent='Mã đã hiện trong ô. Hãy chép toàn bộ.'}
@@ -355,8 +388,9 @@ $('imp').onclick=()=>{
     const o=JSON.parse($('code').value),L={},Q={},good=p=>p&&Number.isFinite(p.t)&&p.b>=1&&p.b<=6&&/^\d{4}-\d\d-\d\d$/.test(p.due);
     for(const i in o.pz||{}){const p=o.pz[i];if(PZ[i]&&good(p))Q[i]={b:Math.floor(p.b),t:p.t,due:p.due}}
     for(const i in o.lines){const p=o.lines[i];if(LINES[i]&&good(p))L[i]={b:Math.floor(p.b),t:p.t,due:p.due}}
-    const n=Object.keys(L).length; if(!n)throw 0;
-    merge({lines:L,pz:Q});save();lists();$('code').value='';$('bmsg').textContent=`Đã khôi phục ${n} bài.`;
+    const n=Object.keys(L).length; if(!n&&!Object.keys(o.star||{}).length)throw 0;
+    const T={};for(const i in o.star||{})if(typeof o.star[i]?.on==='boolean'&&Number.isFinite(o.star[i].t))T[i]={on:o.star[i].on,t:o.star[i].t};
+    merge({lines:L,pz:Q,star:T});save();lists();$('code').value='';$('bmsg').textContent=`Đã khôi phục ${n} bài.`;
   }catch{$('bmsg').textContent='Mã không đúng. Hãy chép lại toàn bộ mã.'}
 };
 if(!window.claude){
